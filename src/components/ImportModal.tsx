@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Category } from '../lib/types';
-import { cleanItems, hostOf, parseBulk, urlKey } from '../lib/utils';
+import { cleanItems, hostOf, parseBulk } from '../lib/utils';
 import { Favicon } from './Favicon';
 import { FolderPicker } from './FolderPicker';
 import { Modal } from './Modal';
@@ -9,7 +9,8 @@ type Item = { url: string; title: string };
 
 type Props = {
   categories: Category[];
-  existingKeys: Set<string>;
+  /** Para cada link, diz se ele já está na gaveta de destino */
+  alreadySaved: (urls: string[], categoryId: string | null) => boolean[];
   defaultCategoryId: string | null;
   autoGroup: boolean;
   loading: boolean;
@@ -20,7 +21,7 @@ type Props = {
   onClose: () => void;
 };
 
-export function ImportModal({ categories, existingKeys, defaultCategoryId, autoGroup, loading, onCreateCategory, initialItems, onImport, onClose }: Props) {
+export function ImportModal({ categories, alreadySaved, defaultCategoryId, autoGroup, loading, onCreateCategory, initialItems, onImport, onClose }: Props) {
   const fromTabs = Boolean(initialItems);
   const [text, setText] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(defaultCategoryId);
@@ -28,7 +29,8 @@ export function ImportModal({ categories, existingKeys, defaultCategoryId, autoG
   const [error, setError] = useState<string | null>(null);
 
   const parsed = useMemo(() => (initialItems ? cleanItems(initialItems) : parseBulk(text)), [initialItems, text]);
-  const fresh = useMemo(() => parsed.filter((p) => !existingKeys.has(urlKey(p.url))), [parsed, existingKeys]);
+  const saved = useMemo(() => alreadySaved(parsed.map((p) => p.url), categoryId), [parsed, categoryId, alreadySaved]);
+  const fresh = useMemo(() => parsed.filter((_, i) => !saved[i]), [parsed, saved]);
   const dupes = parsed.length - fresh.length;
 
   async function run() {
@@ -51,8 +53,8 @@ export function ImportModal({ categories, existingKeys, defaultCategoryId, autoG
       <div className="form">
         {fromTabs ? (
           <ul className="import-list">
-            {parsed.map((it) => {
-              const dup = existingKeys.has(urlKey(it.url));
+            {parsed.map((it, i) => {
+              const dup = saved[i];
               return (
                 <li key={it.url} className={dup ? 'is-dup' : ''}>
                   <Favicon url={it.url} size={16} />

@@ -135,7 +135,7 @@ export type RestorePlan = {
   categories: Category[];
   links: LinkItem[];
   thumbs: Record<string, { data: string; at: number }>;
-  /** Links do arquivo que já existem aqui (mesmo id ou mesmo endereço) e por isso não são tocados */
+  /** Links do arquivo que já existem aqui (mesmo id, ou mesmo endereço na mesma gaveta) e por isso não são tocados */
   alreadyHere: number;
 };
 
@@ -150,13 +150,15 @@ export function planRestore(backup: ParsedBackup, existing: { categories: Catego
   const categories = added.map((c) => (c.parentId && c.parentId !== c.id && allCategoryIds.has(c.parentId) ? c : { ...c, parentId: null }));
 
   const knownLinkIds = new Set(existing.links.map((l) => l.id));
-  const knownKeys = new Set(existing.links.map((l) => urlKey(l.url)));
+  const placeKey = (url: string, categoryId: string | null) =>
+    `${categoryId && allCategoryIds.has(categoryId) ? categoryId : ''} ${urlKey(url)}`;
+  const knownKeys = new Set(existing.links.map((l) => placeKey(l.url, l.categoryId)));
   const links: LinkItem[] = [];
   const thumbs: RestorePlan['thumbs'] = {};
   let alreadyHere = 0;
 
   for (const l of backup.links) {
-    const key = urlKey(l.url);
+    const key = placeKey(l.url, l.categoryId);
     if (knownLinkIds.has(l.id) || knownKeys.has(key)) {
       alreadyHere++;
       continue;

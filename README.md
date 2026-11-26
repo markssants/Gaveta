@@ -10,7 +10,7 @@ Painel pessoal para salvar links organizados por categorias ("gavetas"), feito p
 - **Gavetas** com nome, emoji e cor, além de **Caixa de entrada** (links ainda não organizados) e **Favoritos**
 - **Guardar rápido**: cole um ou vários links de uma vez (um por linha ou separados por espaço) e aperte Enter; o título da página é buscado automaticamente
 - **O título fica congelado**: ele é gravado no momento em que você salva e nunca é atualizado depois. Se um vídeo for removido, o card continua mostrando o nome original. Vídeos do YouTube e do Vimeo são salvos como `Título · Canal`
-- **Importar abas em massa**: cole uma lista de links (um por linha, ou no formato do OneTab `url | título`). Links repetidos são ignorados
+- **Importar abas em massa**: cole uma lista de links (um por linha, ou no formato do OneTab `url | título`). Links que já estão na gaveta de destino são ignorados (o mesmo link pode ficar em gavetas diferentes)
 - **Miniatura congelada**: a imagem é gravada no momento em que você salva e só muda se você clicar no ícone de recarregar do card. A extensão tira um print da aba atual; nos outros casos, o Gaveta usa a imagem de preview do site (no YouTube e no Vimeo, a capa do vídeo)
 - **Seleção de vários links**: em qualquer lista, clique num espaço vazio e arraste um retângulo sobre os cards (ou use a bolinha no canto de cada card, ou Shift/Ctrl/Cmd+clique). Uma barra aparece para mover, favoritar, marcar Importante/Ver depois ou excluir todos de uma vez. Arrastar um card selecionado leva todos para a gaveta soltada. Esc limpa a seleção
 - **Fixar link na gaveta**: dentro de uma gaveta ou subpasta, o botão de alfinete (📌) fixa o link no topo dela. Vale só ali: não entra em Favoritos nem em Importante, e some se o link for movido de gaveta

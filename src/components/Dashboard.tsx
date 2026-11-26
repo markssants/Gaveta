@@ -241,11 +241,30 @@ export function Dashboard({ user }: { user: User }) {
     return { total: links.length, inbox, fav, later, important, byCat };
   }, [links, catById]);
 
-  const existingKeys = useMemo(() => new Set(links.map((l) => urlKey(l.url))), [links]);
+  /** O mesmo link pode ficar em várias gavetas; só não se repete dentro da mesma */
+  const findDuplicate = useCallback(
+    (url: string, categoryId: string | null, exceptId?: string) => {
+      const key = urlKey(url);
+      return links.find((l) => l.id !== exceptId && (catOf(l)?.id ?? null) === categoryId && urlKey(l.url) === key);
+    },
+    [links, catOf],
+  );
+
+  /** Para cada link, diz se ele já está na gaveta onde seria guardado */
+  const alreadySaved = useCallback(
+    (urls: string[], categoryId: string | null, keepInbox = false) => {
+      const plan = categoryId === null && autoGroup && !keepInbox ? planGrouping(urls, categories) : null;
+      return urls.map((url, i) => Boolean(findDuplicate(url, plan ? plan.categoryIds[i] : categoryId)));
+    },
+    [autoGroup, categories, findDuplicate],
+  );
 
   const quickUrls = useMemo(() => parseQuick(quick), [quick]);
   const quickCount = quickUrls.length;
-  const quickDupes = useMemo(() => quickUrls.filter((u) => existingKeys.has(urlKey(u))).length, [quickUrls, existingKeys]);
+  const quickDupes = useMemo(
+    () => alreadySaved(quickUrls, currentCategory?.id ?? null).filter(Boolean).length,
+    [quickUrls, alreadySaved, currentCategory],
+  );
 
   // Manda a lista de gavetas para a extensão mostrar no seletor dela
   useEffect(() => {
@@ -323,11 +342,6 @@ export function Dashboard({ user }: { user: User }) {
     setCatModal('new');
   }
 
-  function findDuplicate(url: string, exceptId?: string) {
-    const key = urlKey(url);
-    return links.find((l) => l.id !== exceptId && urlKey(l.url) === key);
-  }
-
   type SaveResult = { error: string; duplicate?: boolean } | { error: null; saved: Promise<void> };
 
   /** keepInbox: a pessoa escolheu a Caixa de entrada de propósito (soltou o link nela) */
@@ -335,8 +349,6 @@ export function Dashboard({ user }: { user: User }) {
     if (loading) return { error: 'Ainda carregando seus dados. Tente de novo em um instante.' };
     const url = normalizeUrl(rawUrl);
     if (!url) return { error: 'Esse link não parece válido.' };
-    const dup = findDuplicate(url);
-    if (dup) return { error: `Esse link já está guardado em ${catLabel(catOf(dup)?.id ?? null)}.`, duplicate: true };
     let target = categoryId;
     let label = catLabel(categoryId);
     if (categoryId === null && autoGroup && !keepInbox) {
@@ -344,7 +356,10 @@ export function Dashboard({ user }: { user: User }) {
       target = plan.categoryIds[0];
       const group = [...plan.newCategories, ...categories].find((c) => c.id === target);
       if (group) label = `${group.emoji} ${group.name}`;
+      if (findDuplicate(url, target)) return { error: `Esse link já está guardado em ${label}.`, duplicate: true };
       if (plan.newCategories.length) void createCategories(uid, plan.newCategories);
+    } else if (findDuplicate(url, target)) {
+      return { error: `Esse link já está guardado em ${label}.`, duplicate: true };
     }
     const { id, saved } = addLink(uid, { url, title: title || hostOf(url), note, categoryId: target, favorite: false, createdAt: Date.now() });
     // A janelinha da extensão só fecha depois de título e miniatura estarem gravados
@@ -377,7 +392,8 @@ export function Dashboard({ user }: { user: User }) {
     }
 
     if (loading) return showToast('Ainda carregando seus dados. Tente de novo em um instante.');
-    const fresh = urls.filter((url) => !existingKeys.has(urlKey(url))).map((url) => ({ url, title: '' }));
+    const saved = alreadySaved(urls, currentCategory?.id ?? null);
+    const fresh = urls.filter((_, i) => !saved[i]).map((url) => ({ url, title: '' }));
     const dupes = urls.length - fresh.length;
     setQuickBusy(true);
     try {
@@ -418,7 +434,9 @@ export function Dashboard({ user }: { user: User }) {
       return;
     }
 
-    const fresh = cleanItems(autoSave.items).filter((it) => !existingKeys.has(urlKey(it.url)));
+    const items = cleanItems(autoSave.items);
+    const saved = alreadySaved(items.map((it) => it.url), known, keepInbox);
+    const fresh = items.filter((_, i) => !saved[i]);
     handleImport(fresh, known, keepInbox)
       .then(() => notifyExtension(autoSave.rid))
       .catch(() => {
@@ -459,8 +477,7 @@ export function Dashboard({ user }: { user: User }) {
     }
     const url = normalizeUrl(draft.url);
     if (!url) return 'Esse link não parece válido.';
-    const dup = findDuplicate(url, linkModal.initial.id);
-    if (dup) return `Esse link já está guardado em ${catLabel(catOf(dup)?.id ?? null)}.`;
+    if (findDuplicate(url, draft.categoryId, linkModal.initial.id)) return `Esse link já está guardado em ${catLabel(draft.categoryId)}.`;
     void updateLink(uid, linkModal.initial.id, {
       url,
       title: draft.title || hostOf(url),
@@ -952,7 +969,7 @@ export function Dashboard({ user }: { user: User }) {
           onCreateCategory={createFolder}
           loading={loading}
           categories={categories}
-          existingKeys={existingKeys}
+          alreadySaved={alreadySaved}
           defaultCategoryId={importState.categoryId ?? currentCategory?.id ?? null}
           initialItems={importState.items}
           onImport={async (items, categoryId) => {
